@@ -38,6 +38,10 @@
           <div class="fld"><label for="sex">Пол</label>
             <select id="sex"><option value="auto">Авто</option><option value="f">Женский</option><option value="m">Мужской</option></select></div>
         </div>
+        <div class="row2 hist-only">
+          <div class="fld"><label for="residence">Регистрация по месту жительства</label><input type="text" id="residence" autocomplete="off"></div>
+          <div class="fld"><label for="stayAddress">Регистрация по месту пребывания</label><input type="text" id="stayAddress" autocomplete="off"></div>
+        </div>
       </div>
     </details>
 
@@ -63,6 +67,10 @@
               <div class="fld"><label for="implSnR">SN правый</label><input type="text" id="implSnR"></div>
               <div class="fld"><label for="implSnL">SN левый</label><input type="text" id="implSnL"></div>
             </div>
+            <div class="row2">
+              <div class="fld"><label for="implCount">Количество изделий</label><input type="number" min="0" id="implCount" autocomplete="off"></div>
+              <div class="fld"><label for="implMRI">Противопоказания к МРТ</label><input type="text" id="implMRI" autocomplete="off"></div>
+            </div>
           </div>
           <div class="op-extra-block" id="lipoBox">
             <div id="lipoZones"></div>
@@ -73,13 +81,28 @@
           </div>
         </div>
         <div class="summary hist-only" id="opSummary"></div>
-        <div class="fld hist-only"><label for="bloodLoss">Кровопотеря</label><input type="text" id="bloodLoss" value="минимальная" list="dlLoss"></div>
+        <div class="fld hist-only"><label for="bloodLoss">Кровопотеря, мл</label><input type="text" id="bloodLoss" list="dlLoss"></div>
         <div class="sub-h" style="margin-top:14px">Тексты по операциям</div>
         <div class="hint" style="margin:-4px 0 8px">Подставляются автоматически. Исправьте формулировку - она изменится во всех документах.</div>
         <div class="fld autofld"><div class="af-head"><label for="diag1" id="l_diag1">Диагноз</label><span class="af-tag" hidden>изменено</span><button type="button" class="af-reset" data-for="diag1" hidden>↺ сбросить</button></div><textarea id="diag1" class="auto" rows="3"></textarea><div class="hint af-warn" hidden>Операции или данные изменились после правки - проверьте текст или нажмите ↺</div></div>
         <div class="fld autofld hist-only"><div class="af-head"><label for="local1" id="l_local1">Локальный статус</label><span class="af-tag" hidden>изменено</span><button type="button" class="af-reset" data-for="local1" hidden>↺ сбросить</button></div><textarea id="local1" class="auto" rows="3"></textarea><div class="hint af-warn" hidden>Операции или данные изменились после правки - проверьте текст или нажмите ↺</div></div>
         <details class="autodet hist-only"><summary>Описание операции (протокол)</summary>
+          <div class="row2">
+            <div class="fld"><label for="protocolNumber">Номер протокола</label><input type="text" id="protocolNumber" autocomplete="off"></div>
+            <div class="fld"><label for="opRisk">Степень риска операции</label><input type="text" id="opRisk" autocomplete="off"></div>
+          </div>
           <div id="protocol-fields" class="stack"></div>
+          <div class="fld"><label for="opComplications">Осложнения в ходе операции</label><input type="text" id="opComplications" autocomplete="off"></div>
+          <div class="row2">
+            <div class="fld"><label for="instruments">Инструменты, шт.</label><input type="number" min="0" id="instruments" autocomplete="off"></div>
+            <div class="fld"><label for="swabs">Салфетки, шт.</label><input type="number" min="0" id="swabs" autocomplete="off"></div>
+          </div>
+          <div class="fld"><label for="specimen">Материал на морфологическое исследование</label><input type="text" id="specimen" autocomplete="off"></div>
+          <div class="fld"><label for="specimenTo">Куда направлен материал</label><input type="text" id="specimenTo" autocomplete="off"></div>
+          <div class="row2">
+            <div class="fld"><label for="opResult">Результат операции</label><input type="text" id="opResult" autocomplete="off"></div>
+            <div class="fld"><label for="postComplications">Послеоперационные осложнения</label><input type="text" id="postComplications" autocomplete="off"></div>
+          </div>
         </details>
       </div>
     </details>
@@ -120,6 +143,16 @@
               <option value="local">Местная</option>
             </select></div>
         </div>
+        <div class="fld"><label for="careSetting">Условия оказания помощи</label>
+          <select id="careSetting">
+            <option value="">Не указаны</option>
+            <option value="hospital">Круглосуточный стационар</option>
+            <option value="day">Дневной стационар</option>
+          </select></div>
+        <div class="row2">
+          <div class="fld"><label for="admissionDate">Дата поступления</label><input type="date" id="admissionDate" autocomplete="off"></div>
+          <div class="fld"><label for="admissionTime">Время поступления</label><input type="time" id="admissionTime" autocomplete="off"></div>
+        </div>
         <label class="switch-row" for="overnight">
           <span><span class="t">Оставляем на ночь</span>
             <span class="hint" style="display:block">Включается сама при выборе крупной операции</span></span>
@@ -147,6 +180,10 @@
           <div class="hint" style="align-self:center">По умолчанию 12:00 с ночёвкой, 14:00 одним днём.</div>
         </div>
         <div class="hint" id="timeAdj" style="color:var(--warn);margin:-4px 0 8px"></div>
+        <div class="row2">
+          <div class="fld"><label for="workAbility">Трудоспособность при выписке</label><input type="text" id="workAbility" autocomplete="off"></div>
+          <div class="fld"><label for="sickLeave">Листок нетрудоспособности (№ и период)</label><input type="text" id="sickLeave" autocomplete="off"></div>
+        </div>
         <label class="switch-row" for="consult" style="margin-top:4px">
           <span><span class="t">Первичный приём (консультация)</span>
             <span class="hint" style="display:block">Отдельный документ перед госпитализацией</span></span>
@@ -183,6 +220,7 @@
           <div class="fld"><label for="heredity">Наследственность</label><input type="text" id="heredity" value="не отягощена" list="dlHered"></div>
         </div>
         </div>
+        <div class="fld"><label for="externalCause">Внешняя причина при травме или отравлении и код МКБ</label><input type="text" id="externalCause" autocomplete="off"></div>
         <div class="fld"><label for="chronic">Хронические заболевания</label><input type="text" id="chronic" value="отрицает" list="dlChronic"></div>
         <div class="fld"><label for="implHist">Имплантированные медицинские изделия (в анамнезе)</label><input type="text" id="implHist" value="отрицает" list="dlImplHist"></div>
         <div class="row2">
@@ -224,6 +262,8 @@
           </div>
           <div class="hint">Идёт в предоперационный эпикриз и оба выписных эпикриза.</div>
         </div>
+        <div class="fld"><label for="treatment">Фактически проведённое лечение для выписки</label>
+          <textarea id="treatment" rows="2" placeholder="Препараты, дозы, кратность, путь введения и даты курса, изделия, лечебное питание" autocomplete="off"></textarea></div>
         <button type="button" class="ghost addbtn" id="capOpen">Шкала Каприни <span id="capStatus"></span> →</button>
       </div>
     </details>
@@ -267,6 +307,7 @@
           <div class="fld"><label for="position">Должность в подписи</label>
             <input type="text" id="position" value="Врач - пластический хирург" list="dlPos" autocomplete="off"></div>
         </div>
+        <div class="fld"><label for="specialty">Специальность лечащего врача</label><input type="text" id="specialty" autocomplete="off"></div>
         <div class="hist-only">
         <div class="row2">
           <div class="fld"><label for="assistantSel">Ассистент</label>
@@ -391,7 +432,7 @@
 <datalist id="dlChronic"><option value="отрицает"><option value="АИТ, эутиреоз"><option value="гипотиреоз, медикаментозная компенсация"><option value="гипертоническая болезнь 1 ст., контролируемая"><option value="хронический гастрит, ремиссия"><option value="бронхиальная астма, ремиссия"></datalist>
 <datalist id="dlExtPos"><option ><option value="Врач - оториноларинголог"><option value="Врач - уролог"><option value="Врач - хирург"><option value="Врач - челюстно-лицевой хирург"><option value="Врач - дерматовенеролог"></datalist>
 <datalist id="dlPos"></datalist>
-<datalist id="dlLoss"><option value="минимальная"><option value="10 мл"><option value="50 мл"><option value="100 мл"><option value="150 мл"><option value="200 мл"><option value="300 мл"></datalist>
+<datalist id="dlLoss"><option value="10 мл"><option value="50 мл"><option value="100 мл"><option value="150 мл"><option value="200 мл"><option value="300 мл"></datalist>
 <div id="toast" role="status" aria-live="polite"></div>
 
 

@@ -170,7 +170,7 @@ def test(browser, tmp):
     assert protocol(page).inner_text().count('трехкратной обработки') == 1
     assert page.locator('.clinic-logo').count() == 0
     assert 'частоты пульса): 76' in page.locator('.docbody').first.inner_text()
-    assert page.locator('#bloodLoss').input_value() == 'минимальная'
+    assert page.locator('#bloodLoss').input_value() == ''
 
     page.locator('#secLabs > summary').click()
     assert page.locator('#hrAdm').input_value() == '76'
@@ -194,7 +194,7 @@ def test(browser, tmp):
     assert page.locator('#secHosp textarea').count() == 0
     page.locator('#scen [data-sc="day"]').click()
     assert titles(page) == case_one
-    assert BLOOD_LOSS + ' минимальная' in assert_document(download(page,page.locator('#docxBtn'),tmp/'day.docx'),6)
+    assert BLOOD_LOSS + ' ________ мл' in assert_document(download(page,page.locator('#docxBtn'),tmp/'day.docx'),6)
 
     for key,term in [('blef_trans','трансконъюнктив'),('pinch','пинч'),('temporal','височный лифтинг')]:
         pick(page,key,term)
@@ -209,11 +209,11 @@ def test(browser, tmp):
     assert protocol(page).inner_text().count('трехкратной обработки') == 1
     loss_row = protocol(page).locator('p').filter(has_text=BLOOD_LOSS)
     page.locator('#bloodLoss').fill('')
-    assert loss_row.inner_text().strip() == BLOOD_LOSS
+    assert loss_row.inner_text().strip() == BLOOD_LOSS + ' ________ мл'
     reordered=download(page,page.locator('#docxBtn'),tmp/'reordered.docx')
     reordered_text = assert_document(reordered,6)
     assert any(re.search(expect_order,text,re.I) for text in reordered_text)
-    assert [text.strip() for text in reordered_text if text.startswith(BLOOD_LOSS)] == [BLOOD_LOSS]
+    assert [text.strip() for text in reordered_text if text.startswith(BLOOD_LOSS)] == [BLOOD_LOSS + ' ________ мл']
     custom_loss = '47  мл (учебная оценка)'
     page.locator('#bloodLoss').fill(custom_loss)
     assert loss_row.text_content() == BLOOD_LOSS + ' ' + custom_loss
@@ -271,7 +271,7 @@ def test(browser, tmp):
     assert settings.get_by_label('ФИО',exact=True).count() == 0
     settings.get_by_role('button',name='Добавить сотрудника').click()
     settings.get_by_label('ФИО',exact=True).fill('Хирург Учебный')
-    settings.get_by_label('Должность').fill('Учебный хирург')
+    settings.get_by_label('Должность',exact=True).fill('Учебный хирург')
     settings.get_by_label('Телефон').fill('000-телефон')
     settings.get_by_role('button',name='Библиотека операций').click()
     settings.get_by_label('Название новой группы').fill('Учебная группа')

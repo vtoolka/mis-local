@@ -108,7 +108,7 @@ function lifeCompact(c){
 function buildExamDoc(c,ops,ex,i,prev){
   const D=exD(ex.date)||new Date(), who=c.doctors[0], noshow=ex.type==="noshow";
   let h=docHeader(c,D,who);
-  h+=PC('<b>ОСМОТР</b>')+PC('лечащим врачом в отделении')+PC('<b>'+fmtDate(D)+' время: '+hmToText(ex.time||"10:00")+'</b>')+PB();
+  h+=PC('<b>ОСМОТР</b>')+PC('лечащим врачом в отделении')+PC('<b>'+fmtDate(D)+' время: '+hmToText(ex.time)+'</b>')+PB();
   h+=BL('Жалобы:',esc(exComplaints(c,ex)));
   h+=BL('Анамнез заболевания:',esc(exMorbi(c,ops,ex,prev)));
   h+=BL('Анамнез жизни:',esc(c.txt.exLife||lifeCompact(c)));
@@ -118,10 +118,17 @@ function buildExamDoc(c,ops,ex,i,prev){
     :T.physShort.replace("{HR}",v.HR||BLANK).replace("{BP}",v.BP||BLANK).replace("{T}",v.T||BLANK).replace("{NOSE}",nose)));
   h+=PB()+BL('ЛОКАЛЬНЫЙ СТАТУС:',esc(exLocal(c,ex)));
   const done=noshow?[]:exOrdered(ex,"done").map(x=>x.t).concat(ex.cus.done);
-  if(done.length)h+=BL('Выполнено:',esc(done.join(", ")+"."));
+  if(!noshow)h+=BL('Выполнены медицинские вмешательства:',done.length?esc(done.join(", ")+"."):BLANK);
   h+=PB()+BL('Основной диагноз:',esc(c.diagAll))+BL('Осложнения основного:',esc(exDx(c,ex)))
+    +BL('Внешняя причина при травмах, отравлениях (при наличии):',esc(c.externalCause||BLANK))
     +BL('Сопутствующий диагноз:',esc(c.concom))
-    +BL('Обоснование предварительного диагноза (диагноза при поступлении):',noshow?'диагноз поставлен на основании данных предыдущих обследований и медицинской документации':T.justify);
+    +BL('Дополнительные сведения о заболевании:',BLANK)
+    +BL('Обоснование диагноза (при наличии дополнительных сведений):',noshow?'диагноз поставлен на основании данных предыдущих обследований и медицинской документации':T.justify);
+  if(!noshow){
+    h+=BL('Назначения:',BLANK);
+    h+=BL('План обследования (дополнения к плану):',BLANK);
+    h+=BL('План лечения (дополнения к плану):',BLANK);
+  }
   h+=PB();
   if(noshow)h+=BL('Заключение:',esc(exConcl(c,ex)));
   else{const r=exRec(c,ex);h+=P('<b>Рекомендовано:</b>');r.forEach(t=>h+=P('- '+esc(t)));if(!r.length)h+=P(BLANK);}
