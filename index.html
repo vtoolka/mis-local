@@ -553,8 +553,8 @@
             <select id="sex"><option value="auto">Авто</option><option value="f">Женский</option><option value="m">Мужской</option></select></div>
         </div>
         <div class="row2 hist-only">
-          <div class="fld"><label for="residence">Регистрация по месту жительства</label><input type="text" id="residence" autocomplete="off"></div>
-          <div class="fld"><label for="stayAddress">Регистрация по месту пребывания</label><input type="text" id="stayAddress" autocomplete="off"></div>
+          <div class="fld"><label for="residence">Регистрация по месту жительства</label><input type="text" id="residence" placeholder="обл., г., ул., д., кв." autocomplete="off"></div>
+          <div class="fld"><label for="stayAddress">Регистрация по месту пребывания</label><input type="text" id="stayAddress" placeholder="обл., г., ул., д., кв." autocomplete="off"></div>
         </div>
       </div>
     </details>
@@ -612,6 +612,7 @@
             <div class="fld"><label for="swabs">Салфетки, шт.</label><input type="number" min="0" id="swabs" autocomplete="off"></div>
           </div>
           <div class="fld"><label for="specimen">Материал на морфологическое исследование</label><input type="text" id="specimen" autocomplete="off"></div>
+          <div class="fld"><label for="protocolTreatment">Фактически применённые препараты и изделия</label><textarea id="protocolTreatment" rows="2" placeholder="Только фактическое введение или применение" autocomplete="off"></textarea></div>
           <div class="fld"><label for="specimenTo">Куда направлен материал</label><input type="text" id="specimenTo" autocomplete="off"></div>
           <div class="row2">
             <div class="fld"><label for="opResult">Результат операции</label><input type="text" id="opResult" autocomplete="off"></div>
@@ -695,8 +696,8 @@
         </div>
         <div class="hint" id="timeAdj" style="color:var(--warn);margin:-4px 0 8px"></div>
         <div class="row2">
-          <div class="fld"><label for="workAbility">Трудоспособность при выписке</label><input type="text" id="workAbility" autocomplete="off"></div>
-          <div class="fld"><label for="sickLeave">Листок нетрудоспособности (№ и период)</label><input type="text" id="sickLeave" autocomplete="off"></div>
+          <div class="fld"><label for="workAbility">Трудоспособность при выписке</label><input type="text" id="workAbility" autocomplete="off"><div class="quick" id="abilityChoices"></div></div>
+          <div class="fld"><label for="sickLeaveStatus">Листок нетрудоспособности</label><select id="sickLeaveStatus"><option value="">Не указано</option><option value="none">Не оформлялся</option><option value="issued">Оформлен</option></select><div id="sickLeaveDetails" hidden><label for="sickLeave">Номер и период</label><input type="text" id="sickLeave" placeholder="№ …, с … по …" autocomplete="off"></div></div>
         </div>
         <label class="switch-row" for="consult" style="margin-top:4px">
           <span><span class="t">Первичный приём (консультация)</span>
@@ -777,7 +778,8 @@
           <div class="hint">Идёт в предоперационный эпикриз и оба выписных эпикриза.</div>
         </div>
         <div class="fld"><label for="treatment">Фактически проведённое лечение для выписки</label>
-          <textarea id="treatment" rows="2" placeholder="Препараты, дозы, кратность, путь введения и даты курса, изделия, лечебное питание" autocomplete="off"></textarea></div>
+          <textarea id="treatment" rows="2" placeholder="Препараты, дозы, кратность, путь введения и даты курса, изделия, лечебное питание" autocomplete="off"></textarea>
+          <button type="button" class="ghost" id="treatmentFromProtocol" disabled>Подставить из протокола</button></div>
         <button type="button" class="ghost addbtn" id="capOpen">Шкала Каприни <span id="capStatus"></span> →</button>
       </div>
     </details>
@@ -790,11 +792,11 @@
         <div class="abx-fields">
           <div class="fld">
             <label for="abx">Антибиотик в стационаре</label>
-            <input type="text" id="abx" autocomplete="off">
+            <input type="text" id="abx" autocomplete="off"><div class="quick" id="abxInChoices"></div>
           </div>
           <div class="fld">
             <label for="abxOut">Антибиотик при выписке</label>
-            <input type="text" id="abxOut" autocomplete="off">
+            <input type="text" id="abxOut" autocomplete="off"><div class="quick" id="abxOutChoices"></div>
           </div>
         </div>
         <div class="hint">Заготовки добавляются только по нажатию. Перед добавлением проверьте, подходит ли текст пациенту.</div>
@@ -4540,6 +4542,7 @@ function buildProtocol(c,ops){
       ', возможные противопоказания к МРТ: '+esc(c.implMRI||BLANK)
     :BLANK);
   h+=BL('Назначения:',esc(c.abx||BLANK));
+  if(c.protocolTreatment)h+=BLmulti('Фактически применённые препараты и изделия:',c.protocolTreatment);
   h+=BL('Операционный материал, взятый для проведения морфологического исследования:',esc(c.specimen||BLANK));
   h+=BL('Операционный материал направлен:',esc(c.specimenTo||BLANK));
   h+=P('<b>Персонал, участвующий в операции (ФИО, должность, специальность, подпись):</b>');
@@ -4621,12 +4624,12 @@ function dischargeState(c,ops){
        + P(esc(physShort(c,ops,"disch",true)))
        + BL('Локальный статус:',esc(postopLocal(c,ops,c.overnight)));
 }
-function dischargeSignature(role,person){
+function dischargeSignature(role,person,date,time){
   return P('<b>'+role+'</b>')
     +BL('ФИО:',esc(person?.name||FIO_BLANK))
     +BL('Должность:',esc(person?.position||BLANK))
     +BL('Специальность:',esc(person?.specialty||BLANK))
-    +P('<b>подпись________________</b> Дата подписания: __.__.____ Время подписания: __:__');
+    +P('<b>подпись________________</b> Дата подписания: '+fmtDMY(date)+' Время подписания: '+esc(time||'__:__'));
 }
 function buildDischarges(c,ops){
   const D=c.dop, Dend=addDays(D,c.nights);
@@ -4655,13 +4658,14 @@ function buildDischarges(c,ops){
   h+=PB();
   h+=dischargeState(c,ops);
   h+=BL('Трудоспособность при выписке:',esc(c.workAbility||BLANK));
-  h+=BL('Листок нетрудоспособности (при наличии):',esc(c.sickLeave||"№ ________, период нетрудоспособности: ________________"));
+  h+=BL('Листок нетрудоспособности (при наличии):',esc(c.sickLeaveStatus==="none"?"не оформлялся":c.sickLeaveStatus==="issued"
+    ?c.sickLeave||"№ ________, период нетрудоспособности: ________________":BLANK));
   h+=PB();
   h+=P('<b>РЕКОМЕНДОВАНО:</b>');
   c.recLines.forEach(t=>h+=P(esc(t)));
   if(!c.recLines.length)h+=P(BLANK);
-  h+=PB()+dischargeSignature("Лечащий врач",{name:c.doctor===BLANK?'':c.doctor,position:c.doctorPosition,specialty:c.specialty});
-  h+=PB()+dischargeSignature("Заведующий отделением",profile.departmentHead);
+  h+=PB()+dischargeSignature("Лечащий врач",{name:c.doctor===BLANK?'':c.doctor,position:c.doctorPosition,specialty:c.specialty},Dend,c.tDisch);
+  h+=PB()+dischargeSignature("Заведующий отделением",profile.departmentHead,Dend,c.tDisch);
   return [1,2].map(copy=>docShell("Выписной эпикриз",h,"discharge-"+copy,"discharge"));
 }
 
@@ -4865,7 +4869,7 @@ $("consult").addEventListener("change",updatePanels);
 $("tDisch").addEventListener("input",()=>{$("tDisch").dataset.dirty="1";});
 
 const val=id=>$(id).value.trim();
-const caseFields=["residence","stayAddress","admissionDate","admissionTime","careSetting","workAbility","sickLeave",
+const caseFields=["residence","stayAddress","admissionDate","admissionTime","careSetting","workAbility","sickLeaveStatus","sickLeave","protocolTreatment",
   "externalCause","protocolNumber","opRisk","opComplications","instruments","swabs","specimen","specimenTo",
   "opResult","postComplications","implCount","implMRI","treatment"];
 function collect(){
@@ -5045,7 +5049,52 @@ function generate(){
   showParts((c.consult?buildConsults(c):[]).concat([buildPrimary(c,ops),buildPreop(c,ops),buildProtocol(c,ops)],
     buildExams(c,ops),buildDischarges(c,ops),caprini.sheets()));
 }
-function schedule(){ generate(); }
+// Ручные заготовки из исходного конструктора; при старте поля пустые.
+const ABX_IN=[["Ceftriaxoni 1000 mg + NaCl 0,9% 20,0 ml в/в","Цефтриаксон 1,0"],["Ceftriaxoni 2000 mg + NaCl 0,9% 20,0 ml в/в","Цефтриаксон 2,0"],["","Без антибиотика"]];
+const ABX_OUT=[["Ципрофлоксацин 500 мг, таблетки, по 1 таб. 2 р/д – 5 дней, после еды;","Ципрофлоксацин"],
+  ["Ципринол 500 мг, таблетки, по 1 таб. 2 р/д – 5 дней, после еды;","Ципринол"],
+  ["Цефиксим 400 мг, таблетки, по 1 таб. 1 р/д – 7 дней, после еды;","Цефиксим"],
+  ["Амоксициллин 500 мг, по 1 таб. 2 р/д – 5 дней, строго после еды;","Амоксициллин"],
+  ["Амоксиклав 625 мг, по 1 таб. 3 р/д – 5 дней, после еды;","Амоксиклав"],["","Без антибиотика"]];
+const ABILITY_OPTIONS=[["Восстановлена","Восстановлена"],["Временно утрачена","Временно утрачена"],[null,"Свой вариант"]];
+const QUICK_FIELDS=[["abilityChoices","workAbility",ABILITY_OPTIONS],["abxInChoices","abx",ABX_IN],["abxOutChoices","abxOut",ABX_OUT]];
+for(const [group,id,items] of QUICK_FIELDS){
+  items.forEach(([value,label])=>{
+    const button=document.createElement("button");
+    button.type="button";button.className="qchip";button.textContent=label;
+    button.addEventListener("click",()=>{
+      if(value===null){$(id).focus();return;}
+      $(id).value=value; schedule();
+    });
+    $(group).append(button);
+  });
+}
+function updateDraftControls(){
+  $("sickLeaveDetails").hidden=$("sickLeaveStatus").value!=="issued";
+  $("treatmentFromProtocol").disabled=!val("protocolTreatment");
+  for(const [group,id,items] of QUICK_FIELDS){
+    const current=val(id);
+    [...$(group).children].forEach((button,i)=>{
+      const value=items[i][0];
+      const active=Boolean(current)&&current===value;
+      button.classList.toggle("on",active);
+      if(value!==null)button.setAttribute("aria-pressed",String(active));
+    });
+  }
+}
+$("treatmentFromProtocol").addEventListener("click",()=>{
+  const existing=val("treatment");
+  const key=s=>s.trim().replace(/\s+/g," ").toLowerCase();
+  const seen=new Set(existing.split(/\r?\n/).map(key));
+  const added=val("protocolTreatment").split(/\r?\n/).map(s=>s.trim()).filter(s=>{
+    const normalized=key(s);
+    if(!normalized||seen.has(normalized))return false;
+    seen.add(normalized);return true;
+  });
+  if(added.length)$("treatment").value=[existing,...added].filter(Boolean).join("\n");
+  schedule();
+});
+function schedule(){ updateDraftControls(); generate(); }
 const INPUT_IDS=[...caseFields,"specialty","fio","card","dob","dop","sex","blood","height","weight","allergy","habits","past","therapy","heredity","implHist","concom","compl","anamnesis","labs",
  "anest","overnight","nights","implBrand","implVol","implRef","implSnR","implSnL","lipoInf","lipoAsp","chronic","hrAdm","bpAdm","tAdm","hrPost","bpPost","tPost","hrDis","bpDis","tDis",
  "tOpStart","tOpEnd","tPrimary","tPreop","tEve","tMor","tDay","tDisch","consult","dConsult",
@@ -5096,7 +5145,7 @@ $("newPatient").addEventListener("click",()=>{
   onOpsChange();
   $("dop").value=localISO(new Date());
   Object.entries(DEFAULT_TIMES).forEach(([id,value])=>$(id).value=value);
-  generate();
+  schedule();
   $("fio").closest("details").open=true;$("fio").focus();
   toast("Форма очищена - новый пациент");
 });

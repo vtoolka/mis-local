@@ -39,8 +39,8 @@
             <select id="sex"><option value="auto">Авто</option><option value="f">Женский</option><option value="m">Мужской</option></select></div>
         </div>
         <div class="row2 hist-only">
-          <div class="fld"><label for="residence">Регистрация по месту жительства</label><input type="text" id="residence" autocomplete="off"></div>
-          <div class="fld"><label for="stayAddress">Регистрация по месту пребывания</label><input type="text" id="stayAddress" autocomplete="off"></div>
+          <div class="fld"><label for="residence">Регистрация по месту жительства</label><input type="text" id="residence" placeholder="обл., г., ул., д., кв." autocomplete="off"></div>
+          <div class="fld"><label for="stayAddress">Регистрация по месту пребывания</label><input type="text" id="stayAddress" placeholder="обл., г., ул., д., кв." autocomplete="off"></div>
         </div>
       </div>
     </details>
@@ -98,6 +98,7 @@
             <div class="fld"><label for="swabs">Салфетки, шт.</label><input type="number" min="0" id="swabs" autocomplete="off"></div>
           </div>
           <div class="fld"><label for="specimen">Материал на морфологическое исследование</label><input type="text" id="specimen" autocomplete="off"></div>
+          <div class="fld"><label for="protocolTreatment">Фактически применённые препараты и изделия</label><textarea id="protocolTreatment" rows="2" placeholder="Только фактическое введение или применение" autocomplete="off"></textarea></div>
           <div class="fld"><label for="specimenTo">Куда направлен материал</label><input type="text" id="specimenTo" autocomplete="off"></div>
           <div class="row2">
             <div class="fld"><label for="opResult">Результат операции</label><input type="text" id="opResult" autocomplete="off"></div>
@@ -181,8 +182,8 @@
         </div>
         <div class="hint" id="timeAdj" style="color:var(--warn);margin:-4px 0 8px"></div>
         <div class="row2">
-          <div class="fld"><label for="workAbility">Трудоспособность при выписке</label><input type="text" id="workAbility" autocomplete="off"></div>
-          <div class="fld"><label for="sickLeave">Листок нетрудоспособности (№ и период)</label><input type="text" id="sickLeave" autocomplete="off"></div>
+          <div class="fld"><label for="workAbility">Трудоспособность при выписке</label><input type="text" id="workAbility" autocomplete="off"><div class="quick" id="abilityChoices"></div></div>
+          <div class="fld"><label for="sickLeaveStatus">Листок нетрудоспособности</label><select id="sickLeaveStatus"><option value="">Не указано</option><option value="none">Не оформлялся</option><option value="issued">Оформлен</option></select><div id="sickLeaveDetails" hidden><label for="sickLeave">Номер и период</label><input type="text" id="sickLeave" placeholder="№ …, с … по …" autocomplete="off"></div></div>
         </div>
         <label class="switch-row" for="consult" style="margin-top:4px">
           <span><span class="t">Первичный приём (консультация)</span>
@@ -263,7 +264,8 @@
           <div class="hint">Идёт в предоперационный эпикриз и оба выписных эпикриза.</div>
         </div>
         <div class="fld"><label for="treatment">Фактически проведённое лечение для выписки</label>
-          <textarea id="treatment" rows="2" placeholder="Препараты, дозы, кратность, путь введения и даты курса, изделия, лечебное питание" autocomplete="off"></textarea></div>
+          <textarea id="treatment" rows="2" placeholder="Препараты, дозы, кратность, путь введения и даты курса, изделия, лечебное питание" autocomplete="off"></textarea>
+          <button type="button" class="ghost" id="treatmentFromProtocol" disabled>Подставить из протокола</button></div>
         <button type="button" class="ghost addbtn" id="capOpen">Шкала Каприни <span id="capStatus"></span> →</button>
       </div>
     </details>
@@ -276,11 +278,11 @@
         <div class="abx-fields">
           <div class="fld">
             <label for="abx">Антибиотик в стационаре</label>
-            <input type="text" id="abx" autocomplete="off">
+            <input type="text" id="abx" autocomplete="off"><div class="quick" id="abxInChoices"></div>
           </div>
           <div class="fld">
             <label for="abxOut">Антибиотик при выписке</label>
-            <input type="text" id="abxOut" autocomplete="off">
+            <input type="text" id="abxOut" autocomplete="off"><div class="quick" id="abxOutChoices"></div>
           </div>
         </div>
         <div class="hint">Заготовки добавляются только по нажатию. Перед добавлением проверьте, подходит ли текст пациенту.</div>
