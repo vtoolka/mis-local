@@ -134,7 +134,8 @@ function readProfile(input){
       ...Object.fromEntries(operationFlags.map(field=>[field,op[field]===true])),dur:Math.max(1,Math.min(1440,Number(op.dur)||40))};
   }
   const staff=list(input?.staff).filter(p=>p&&Object.hasOwn(staffRoles,p.role)).map(p=>({
-    id:idValid(p.id)?p.id:uid(), role:p.role,name:shorten(p.name),position:shorten(p.position),phone:shorten(p.phone)
+    id:idValid(p.id)?p.id:uid(), role:p.role,name:shorten(p.name),position:shorten(p.position),phone:shorten(p.phone),
+    ...(p.specialty?{specialty:shorten(p.specialty)}:{})
   }));
   const recommendations=list(input?.recommendations).filter(Boolean).map(r=>({
     ...readRecommendation(r),
@@ -144,8 +145,11 @@ function readProfile(input){
     recommendations.push(...starterRecommendations(recommendations));
   }
   const logo=shorten(header.logo);
+  const head=input?.departmentHead;
   return {header:{...Object.fromEntries(Object.keys(headerFields).map(key=>[key,shorten(header[key])])),
+    ...(header.department?{department:shorten(header.department)}:{}),
     lines:list(header.lines).map(shorten),logo:logo.length<800000&&/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(logo)?logo:""},
+    ...(head?{departmentHead:{name:shorten(head.name),position:shorten(head.position),specialty:shorten(head.specialty)}}:{}),
     groups,operations,staff,recommendations,starterRecommendationsVersion};
 }
 let profile;
@@ -277,6 +281,7 @@ function wireStaff(){
     if(destination.id==="doctor"||destination.id==="doctor2"){
       $("position"+suffix).value=item?.position||"";
       $("phone"+suffix).value=item?.phone||"";
+      if(!suffix)$("specialty").value=item?.specialty||"";
     }else if(destination.id==="extName"){
       $("extPos").value=item?.position||"";
       $("extPhone").value=item?.phone||"";
@@ -327,6 +332,7 @@ function editHeader(){
     }),
     action("Добавить строку",()=>{h.lines.push("");saveProfile();renderSettings();})),
     container("row2",...Object.entries(headerFields).map(([key,label])=>field(label,h[key],value=>{h[key]=value;update();}))),
+    field("Наименование отделения",h.department,value=>{h.department=value;update();}),
     fileField("Логотип (PNG или JPEG до 550 КБ)","image/png,image/jpeg",async file=>{
       if(!["image/png","image/jpeg"].includes(file.type)||file.size>550000)throw Error("Выберите PNG или JPEG до 550 КБ");
       const url=await new Promise((resolve,reject)=>{
@@ -339,12 +345,19 @@ function editHeader(){
     h.logo&&container("quick",logo,action("Убрать логотип",()=>{h.logo="";update();renderSettings();})));
 }
 function editStaff(){
+  const head=panel("Заведующий отделением",container("sec-body prefs-stack",
+    ...Object.entries({name:"ФИО заведующего",position:"Должность заведующего",specialty:"Специальность заведующего"})
+      .map(([key,label])=>field(label,profile.departmentHead?.[key],value=>{
+        profile.departmentHead??={};
+        profile.departmentHead[key]=value;
+        saveProfile();
+      }))));
   return container("prefs-stack",...profile.staff.map(item=>panel(item.name||"Новый сотрудник",
     container("sec-body prefs-stack",selectField("Роль",item.role,Object.entries(staffRoles),value=>{item.role=value;saveProfile();}),
-      ...Object.entries({name:"ФИО",position:"Должность",phone:"Телефон"}).map(([key,label])=>
+      ...Object.entries({name:"ФИО",position:"Должность",specialty:"Специальность",phone:"Телефон"}).map(([key,label])=>
         field(label,item[key],value=>{item[key]=value;saveProfile();})),
       action("Удалить сотрудника",()=>{profile.staff=profile.staff.filter(person=>person!==item);saveProfile();renderSettings();})),!item.name)),
-    action("Добавить сотрудника",()=>{profile.staff.push({id:uid(),role:"surgeon",name:"",position:"",phone:""});saveProfile();renderSettings();}));
+    action("Добавить сотрудника",()=>{profile.staff.push({id:uid(),role:"surgeon",name:"",position:"",phone:""});saveProfile();renderSettings();}),head);
 }
 function editLibrary(){
   const groups=profile.groups.map(group=>{

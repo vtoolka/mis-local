@@ -198,14 +198,20 @@ $("consult").addEventListener("change",updatePanels);
 $("tDisch").addEventListener("input",()=>{$("tDisch").dataset.dirty="1";});
 
 const val=id=>$(id).value.trim();
+const caseFields=["residence","stayAddress","admissionDate","admissionTime","careSetting","workAbility","sickLeave",
+  "externalCause","protocolNumber","opRisk","opComplications","instruments","swabs","specimen","specimenTo",
+  "opResult","postComplications","implCount","implMRI","treatment"];
 function collect(){
   const sel=selKeys();
-  const fio=val("fio");
+  const fio=val("fio"), doctor=val("doctor"), position=val("position");
   const dop=$("dop").value?new Date($("dop").value+"T00:00:00"):new Date(new Date().setHours(0,0,0,0));
   const overnight=$("overnight").checked;
   let anest=$("anest").value;
   if(anest==="auto")anest=sel.some(isBigKey)?"eth":"lma";
   const c={
+    ...Object.fromEntries(caseFields.map(id=>[id,val(id)])),
+    recordedSex:val("sex"),specialty:val("specialty"),
+    doctorPosition:!doctor&&position===$("position").defaultValue?"":position,
     sel, fio, fioText:fio||FIO_BLANK, card:val("card"),
     dob:$("dob").value?new Date($("dob").value+"T00:00:00"):null, dop,
     sex:detectSex(fio,$("sex").value),
@@ -223,8 +229,9 @@ function collect(){
     consult:$("consult").checked, dConsult:$("dConsult").value?new Date($("dConsult").value+"T00:00:00"):null,
     bloodLoss:$("bloodLoss").value, phone:val("phone"),
     abx:val("abx"), abxOut:val("abxOut"),
-    doctor:val("doctor")||BLANK, position:val("position")||"Врач - пластический хирург",
-    doc2:$("doc2On").checked?{name:val("doctor2")||BLANK,position:val("position2")||"Врач - пластический хирург",phone:val("phone2"),assistant:val("assistant2")}:null,
+    doctor:doctor||BLANK, position:position||"Врач - пластический хирург",
+    doc2:$("doc2On").checked?{name:val("doctor2")||BLANK,position:val("position2")||"Врач - пластический хирург",
+      recordedPosition:val("position2"),phone:val("phone2"),assistant:val("assistant2")}:null,
     ops2:ops2Sel,
     dConsult2:$("dConsult2").value?new Date($("dConsult2").value+"T00:00:00"):null,
     assistant:val("assistant")||"------", nurse:val("nurse")||BLANK, anesth:val("anesth")||BLANK, anesNurse:val("anesNurse")||BLANK,
@@ -235,10 +242,10 @@ function collect(){
          disch:{HR:val("hrDis"),BP:val("bpDis"),T:val("tDis")}},
     lipoInf:val("lipoInf"), lipoAsp:val("lipoAsp"), lipoZones:lipoCard()?.checked?lipoZoneIds().map(id=>LIPO_ZONE_BY_ID[id]):[]
   };
-  c.ext=extOn?{name:val("extName")||BLANK,position:val("extPos")||"Врач",op:val("extOp"),code:val("extCode"),
+  c.ext=extOn?{name:val("extName")||BLANK,position:val("extPos")||"Врач",recordedPosition:val("extPos"),op:val("extOp"),code:val("extCode"),
     dur:Math.max(0,parseInt($("extDur").value,10)||60),asst:val("extAsst"),diag:oneLine($("extDiag").value),
     complaint:val("extComplaint"),local:oneLine($("extLocal").value),proto:$("extProto").value}:null;
-  c.doctors=[{name:c.doctor,position:c.position,phone:c.phone}].concat(c.doc2?[c.doc2]:[]);
+  c.doctors=[{name:c.doctor,position:c.position,phone:c.phone,specialty:c.specialty}].concat(c.doc2?[c.doc2]:[]);
   if(c.ext){c.extDoc={name:c.ext.name,position:c.ext.position,phone:val("extPhone")};c.doctors.push(c.extDoc);}
   return c;
 }
@@ -372,7 +379,7 @@ function generate(){
     buildExams(c,ops),buildDischarges(c,ops),caprini.sheets()));
 }
 function schedule(){ generate(); }
-const INPUT_IDS=["fio","card","dob","dop","sex","blood","height","weight","allergy","habits","past","therapy","heredity","implHist","concom","compl","anamnesis","labs",
+const INPUT_IDS=[...caseFields,"specialty","fio","card","dob","dop","sex","blood","height","weight","allergy","habits","past","therapy","heredity","implHist","concom","compl","anamnesis","labs",
  "anest","overnight","nights","implBrand","implVol","implRef","implSnR","implSnL","lipoInf","lipoAsp","chronic","hrAdm","bpAdm","tAdm","hrPost","bpPost","tPost","hrDis","bpDis","tDis",
  "tOpStart","tOpEnd","tPrimary","tPreop","tEve","tMor","tDay","tDisch","consult","dConsult",
  "bloodLoss","phone","abx","abxOut","doctor","assistant","position","nurse","anesth","anesNurse",
@@ -402,13 +409,14 @@ $("clearLabs").addEventListener("click",()=>{$("labs").value="";schedule();$("la
 const PATIENT_DEFAULTS={fio:"",card:"",dob:"",height:"",weight:"",anamnesis:"",labs:"",tOpEnd:"",
   extName:"",extPos:"",extPhone:"",extOp:"",extCode:"",extDur:"60",extAsst:"",extDiag:"",extComplaint:"",extLocal:"",extProto:"",
   abx:"",abxOut:"",
-  implVol:"",implRef:"",implSnR:"",implSnL:"",lipoInf:"",lipoAsp:"",dConsult:"",
+  implBrand:"",implVol:"",implRef:"",implSnR:"",implSnL:"",lipoInf:"",lipoAsp:"",dConsult:"",
   blood:"",sex:"auto",allergy:"отрицает",habits:"отрицает",past:"простудные, детские инфекции",therapy:"отрицает",
-  heredity:"не отягощена",implHist:"отрицает",concom:"нет",compl:"нет",bloodLoss:"минимальная",chronic:"отрицает",
+  heredity:"не отягощена",implHist:"отрицает",concom:"нет",compl:"нет",bloodLoss:"",chronic:"отрицает",
   hrAdm:"76",bpAdm:"120/70",tAdm:"36,6",hrPost:"72",bpPost:"100/60",tPost:"36,6",hrDis:"72",bpDis:"105/60",tDis:"36,6",
   dConsult2:"",nights:"1",anest:"auto",opFilter:""};
 $("newPatient").addEventListener("click",()=>{
   caprini.reset();
+  caseFields.forEach(id=>$(id).value="");
   Object.entries(PATIENT_DEFAULTS).forEach(([id,v])=>$(id).value=v);
   document.querySelectorAll("#ops input,#lipoZones input").forEach(i=>i.checked=false);
   operationQueue.length=0; documentEdits.clear(); protocolEdits.clear();

@@ -39,9 +39,9 @@ function diagText(ops){
 }
 function tails(ops){return uniq(ops.map(o=>o.tail).filter(Boolean)).join(", ");}
 function bloodLine(c){
-  if(!c.blood)return '<b>Группа крови</b> '+BLANK+'; <b>резус-принадлежность</b> '+BLANK+'; <b>антиген К1 системы Kell</b> ------';
+  if(!c.blood)return '<b>Группа крови</b> '+BLANK+'; <b>резус-принадлежность</b> '+BLANK+'; <b>антиген К1 системы Kell</b> '+BLANK;
   const b=BLOOD_TXT[c.blood];
-  return '<b>Группа крови</b> '+b.group+'; <b>резус-принадлежность</b> '+b.rh+'; <b>антиген К1 системы Kell</b> ------';
+  return '<b>Группа крови</b> '+b.group+'; <b>резус-принадлежность</b> '+b.rh+'; <b>антиген К1 системы Kell</b> '+BLANK;
 }
 function physShort(c,ops,v,postop){
   const nose=postop&&anyOp(ops,o=>o.zone==="nose")
@@ -73,20 +73,23 @@ function opTimes(c,ops){
   return {s,e,dur:e-s};
 }
 
-function docHeader(c,date,who){
+function clinicHeader(){
   return (profile.header.logo?PC('<img class="clinic-logo" src="'+esc(profile.header.logo)+'" alt="Логотип">'):"")
        + profileHeaderLines().map((line,i)=>PC(i<2?"<b>"+esc(line)+"</b>":esc(line))).join("")
-       + (profileHeaderLines().length||profile.header.logo?PB():"")
+       + (profileHeaderLines().length||profile.header.logo?PB():"");
+}
+function docHeader(c,date,who,showBirthDate=false){
+  return clinicHeader()
        + P('Дата: '+fmtDate(date))
        + P('Пациент: '+esc((c.card?c.card+" ":"")+c.fioText))
-       + P('Возраст: '+(c.dob?fmtDMY(c.dob)+" ("+ageAt(c.dob,date)+")":"__.__.____ (__)"))
+       + P((showBirthDate?'Дата рождения (возраст): ':'Возраст: ')+(c.dob?fmtDMY(c.dob)+" ("+ageAt(c.dob,date)+")":"__.__.____ (__)"))
        + P('Врач: <b>'+esc(who?who.name:c.doctors.map(d=>d.name).join(", "))+'</b>')
        + PB();
 }
 function signBlock(c,who){
   return PB()
        + P('<b>Фамилия, имя, отчество врача, должность, специальность:</b>')
-       + (who?[who]:c.doctors).map(d=>P(esc(d.position)+' '+esc(d.name)+' <b>подпись________________________________</b>')).join("");
+       + (who?[who]:c.doctors).map(d=>P(esc(d.position)+(d.specialty?', '+esc(d.specialty):'')+' '+esc(d.name)+' <b>подпись________________________________</b>')).join("");
 }
 function specOf(pos,dat){const p=String(pos||"").toLowerCase();
   const L=[[/челюстно-лицев/,"челюстно-лицевому хирургу","челюстно-лицевого хирурга"],[/акушер|гинеколог/,"акушеру-гинекологу","гинеколога"],
@@ -104,15 +107,22 @@ function anamLife(c){
        + BL('ВРЕДНЫЕ ПРИВЫЧКИ:',esc(c.habits))
        + BL('НАСЛЕДСТВЕННОСТЬ:',esc(c.heredity));
 }
-function diagBlock(c,heading){
+function diagBlock(c,heading,withCodes=false){
+  function diagnosis(label,value){
+    const missing=withCodes&&value!=="нет"&&!/[A-Z]\d{2}/i.test(value);
+    return BL(label,esc(value))+(missing?BL('Код по МКБ:',BLANK):"");
+  }
   return P('<b>'+heading+'</b>')
-       + BL('Основное заболевание:',esc(c.diagAll))
-       + BL('Осложнения основного заболевания:',esc(c.compl))
-       + BL('Сопутствующие заболевания:',esc(c.concom))
-       + BL('Дополнительные сведения о заболевании:','нет');
+       + diagnosis('Основное заболевание:',c.diagAll)
+       + diagnosis('Осложнения основного заболевания:',c.compl)
+       + diagnosis('Внешняя причина при травмах, отравлениях (при наличии):',c.externalCause||BLANK)
+       + diagnosis('Сопутствующие заболевания:',c.concom)
+       + BL('Дополнительные сведения о заболевании:',BLANK);
 }
-const labsHtml=c=>linesP(c.labs?c.labs.replace(/^\s*(результаты (медицинского )?обследования|проведенные обследования)\s*[:.\-]?\s*/i,''):
-  T.labsBlank.replace("{BLOODLAB}",c.blood?"Группа крови - "+BLOOD_TXT[c.blood].group+", Rh-фактор "+BLOOD_TXT[c.blood].rh+".":"Группа крови - ________, Rh-фактор ________."));
+function labsHtml(c){
+  if(!c.labs)return P(bloodLine(c))+P(BLANK);
+  return linesP(c.labs.replace(/^\s*(результаты (медицинского )?обследования|проведенные обследования)\s*[:.\-]?\s*/i,''));
+}
 function docShell(tag,bodyHtml,key=tag,editScope=""){
   return '<div class="sheet" data-page="'+esc(key)+'"'+(editScope?' data-edit-scope="'+esc(editScope)+'"':'')+'><div class="doctag">'+esc(tag)+'</div>'
        + '<div class="docbody" style="font-family:\'Times New Roman\',Times,serif;font-size:11pt;line-height:1.15;color:#000">'
@@ -142,7 +152,7 @@ function buildConsults(c){return c.parts.map(p=>buildConsult(c,p));}
 
 function buildPrimary(c,ops){
   const D=c.dop;
-  let h=docHeader(c,D);
+  let h=docHeader(c,D,c.doctors[0]);
   h+=PC('<b>ПЕРВИЧНЫЙ ОСМОТР</b>');
   h+=PC('лечащим врачом в отделении');
   h+=PC(fmtDate(D)+' время: '+hmToText(c.tPrimary));
@@ -150,51 +160,95 @@ function buildPrimary(c,ops){
   h+=BL('ЖАЛОБЫ:',esc(joinComplaints(ops)));
   h+=BL('АНАМНЕЗ ЗАБОЛЕВАНИЯ:',esc(morbi(c)));
   h+=anamLife(c);
-  h+=BL('СВЕДЕНИЯ О ЛИСТКЕ НЕТРУДОСПОСОБНОСТИ (ПРИ НАЛИЧИИ):','нет данных');
+  if(!c.anamnesis)h+=BL('Имплантированные медицинские изделия в анамнезе:',esc(c.implHist));
+  h+=BL('СВЕДЕНИЯ О ЛИСТКЕ НЕТРУДОСПОСОБНОСТИ (ПРИ НАЛИЧИИ):','№ ________, период освобождения от работы до поступления: ________________');
   h+=P('<b>ФИЗИКАЛЬНОЕ ИССЛЕДОВАНИЕ, ЛОКАЛЬНЫЙ СТАТУС:</b>');
   T.physLong.replace("{HR}",c.vit.adm.HR||BLANK).replace("{BP}",c.vit.adm.BP||BLANK).replace("{T}",c.vit.adm.T||BLANK).replace("{H}",c.height||"___").replace("{W}",c.weight||"___")
     .split("\n").forEach(line=>h+=P(esc(line)));
   h+=BL('ЛОКАЛЬНЫЙ СТАТУС:',esc(c.localAll));
-  h+=diagBlock(c,'ПРЕДВАРИТЕЛЬНЫЙ ДИАГНОЗ (ДИАГНОЗ ПРИ ПОСТУПЛЕНИИ):');
+  h+=diagBlock(c,'ПРЕДВАРИТЕЛЬНЫЙ ДИАГНОЗ (ДИАГНОЗ ПРИ ПОСТУПЛЕНИИ):',true);
   h+=BL('Обоснование предварительного диагноза (диагноза при поступлении):',T.justify);
   h+=BL('Обоснование оказания медицинской помощи в стационарных условиях, в условиях дневного стационара:',T.inpatient);
   h+=BL('Выполнены медицинские вмешательства:',T.doneInterv);
   h+=BL('План обследования:','консультация врача - терапевта, врача - анестезиолога');
   h+=BL('План лечения:','проведение планового хирургического вмешательства '+esc(c.A.plan)+' - '+esc(opNames(ops)));
   h+=BL('Назначения:',BLANK);
-  h+=signBlock(c);
+  h+=signBlock(c,c.doctors[0]);
   return docShell("Первичный осмотр",h);
 }
 
+function admissionStamp(c){
+  const date=c.admissionDate?fmtDate(new Date(c.admissionDate+"T00:00:00")):"__.__.____";
+  return date+" время: "+hmToText(c.admissionTime);
+}
 function buildPreop(c,ops){
   const D=c.dop;
-  let h=docHeader(c,D);
+  let h=docHeader(c,D,null,true);
   h+=PC('<b>ПРЕДОПЕРАЦИОННЫЙ ЭПИКРИЗ</b>');
   h+=PC(fmtDate(D)+' время: '+hmToText(c.tPreop));
-  h+=PB();
+  h+=BL('Дата и время поступления:',admissionStamp(c));
   h+=diagBlock(c,'ДИАГНОЗ:');
   h+=BL('Особенности анамнеза:','аллергические реакции на лекарственные препараты, пищевая аллергия или иные виды непереносимости в анамнезе, с указанием типа и вида аллергической реакции - '+esc(c.allergy));
   h+=BL('Постоянный прием лекарственных препаратов:',esc(c.therapy));
   h+=BL('Наличие имплантированных медицинских изделий:',esc(c.implHist));
   h+=BL('ФИЗИКАЛЬНОЕ ИССЛЕДОВАНИЕ:',esc(physShort(c,ops,"adm",false)));
+  h+=P('ШКГ: ___ баллов, пульс: ___ в минуту, сатурация: ___ %, рост: '+esc(c.height||"___")+' см, масса тела: '+esc(c.weight||"___")+' кг.');
+  h+=P('Подкожно-жировая клетчатка, костно-мышечная система: ________. Аускультация лёгких, перкуссия и аускультация сердца: ________. Размеры печени и селезёнки, см: ________. Кратность стула: ____. Ректальное исследование, мочеполовая система, менингеальные симптомы: ________.');
   h+=BL('ЛОКАЛЬНЫЙ СТАТУС:',esc(c.localAll));
   h+=P('<b>РЕЗУЛЬТАТЫ МЕДИЦИНСКОГО ОБСЛЕДОВАНИЯ:</b>');
   h+=labsHtml(c);
   h+=BL('Дополнительные сведения:',BLANK);
   h+=BL('Обоснование необходимости проведения оперативного вмешательства (операции), медицинские показания, планируемое оперативное вмешательство (операция), планируемый вид анестезиологического пособия:',
      'на основании жалоб, сбора анамнеза, физикального и инструментального обследований, установленного диагноза планируется проведение планового хирургического вмешательства '+esc(c.A.preop)+' - '+esc(opNames(ops)));
-  h+=BL('Сведения о наличии информированного добровольного согласия на оперативное вмешательство (операцию):','оформлено и подписано '+(c.sex==="m"?'пациентом':'пациенткой')+' в письменной форме');
+  h+=BL('Противопоказания к операции:',BLANK);
+  h+=BL('Сведения о наличии информированного добровольного согласия на оперативное вмешательство (операцию):','________, дата подписания пациентом: __.__.____');
   h+=signBlock(c);
   return docShell("Предоперационный эпикриз",h);
+}
+
+function lossInMl(value){
+  const text=value.trim();
+  if(/^\d+(?:[.,]\d+)?$/.test(text))return text+" мл";
+  if(/\d\s*мл(?![а-я])/i.test(text))return esc(text);
+  return BLANK+" мл"+(text?" ("+esc(text)+")":"");
+}
+
+function protocolTeam(c){
+  function member(role,id,name,position,specialty){
+    if(!name||name===BLANK||/^(-+|нет)$/i.test(name.trim()))return "";
+    const selected=$(id+"Sel")?.value;
+    const record=profile.staff.find(item=>item.id===selected&&item.name.trim()===name);
+    const details=[name,position??record?.position,specialty??record?.specialty].filter(Boolean).join(", ");
+    return P('<b>'+role+':</b> '+esc(details)+' <b>подпись________________</b>')
+      .replace('<p ','<p data-edit-key="participant-'+id+'" ');
+  }
+  let h=P('<b>Состав оперирующей бригады:</b>');
+  h+=member('оперирующий врач','doctor',c.doctor,c.doctorPosition,c.specialty);
+  h+=member('ассистирующий врач','assistant',c.assistant);
+  if(c.doc2){
+    h+=member('оперирующий врач','doctor2',c.doc2.name,c.doc2.recordedPosition);
+    h+=member('ассистирующий врач','assistant2',c.doc2.assistant);
+  }
+  if(c.ext){
+    h+=member('оперирующий врач','external',c.ext.name,c.ext.recordedPosition);
+    h+=member('ассистирующий врач','extAsst',c.ext.asst);
+  }
+  h+=member('операционная медицинская сестра','nurse',c.nurse);
+  if(c.anest!=="local"){
+    const team=member('врач-анестезиолог-реаниматолог','anesth',c.anesth)
+      +member('медицинская сестра-анестезист','anesNurse',c.anesNurse);
+    if(team)h+=P('<b>Состав бригады анестезиологии-реанимации:</b>')+team;
+  }
+  return h;
 }
 
 function buildProtocol(c,ops){
   const D=c.dop, ot=opTimes(c,ops);
   const endDate=ot.e>=24*60?addDays(D,1):D;
   const names=opNames(ops), impl=anyOp(ops,o=>o.implant);
-  let h=docHeader(c,D);
+  let h=docHeader(c,D,null,true);
   h+=PC('<b>ПРОТОКОЛ ОПЕРАТИВНОГО ВМЕШАТЕЛЬСТВА (ОПЕРАЦИИ)</b>');
-  h+=PB();
+  h+=BL('Номер протокола:',esc(c.protocolNumber||BLANK));
   h+=BL('Дата и время начала оперативного вмешательства (операции):',fmtDate(D)+' '+hmToText(c.opStart));
   h+=BL('Дата и время окончания оперативного вмешательства (операции):',c.opEnd?fmtDate(endDate)+' '+hmToText(c.opEnd):BLANK);
   h+=BL('Продолжительность оперативного вмешательства (операции):',c.opStart&&c.opEnd?durationStr(ot.dur):BLANK);
@@ -203,39 +257,27 @@ function buildProtocol(c,ops){
   h+=diagBlock(c,'ДИАГНОЗ ДО ОПЕРАТИВНОГО ВМЕШАТЕЛЬСТВА (ОПЕРАЦИИ):');
   h+=BL('Премедикация (наименование лекарственных препаратов, лекарственная форма, дозировка, способ введения):',BLANK);
   h+=P(bloodLine(c));
-  h+=BL('иные сведения групповой принадлежности крови (при наличии):','нет');
-  h+=BL('Степень риска оперативного вмешательства (операции):','1 степень');
+  h+=BL('иные сведения групповой принадлежности крови (при наличии):',BLANK);
+  h+=BL('Степень риска оперативного вмешательства (операции):',esc(c.opRisk||BLANK));
   h+=BL('План оперативного вмешательства (операции):',esc(names));
   h+=P('<b>ОПИСАНИЕ ОПЕРАТИВНОГО ВМЕШАТЕЛЬСТВА (ОПЕРАЦИИ):</b>');
   c.protoLines.forEach(({key,text})=>h+=P(esc(text)).replace('<p ', '<p data-edit-key="'+esc(key)+'" '));
-  h+=BL('Осложнения, возникшие в ходе оперативного вмешательства (операции):','без осложнений');
-  h+=BL('Использование медицинских изделий (оборудования) (эндоскопическое, лазерное, криогенное, рентгеновское, иное):',esc(T.devices)+(anyOp(ops,o=>o.piezo)?', Piezotome CUBE':''));
-  h+=BL('Подсчет операционного материала:','инструменты - верен предоперационному количеству, салфетки - верен предоперационному количеству');
-  h+=BL('Кровопотеря во время оперативного вмешательства (операции):',esc(c.bloodLoss));
+  h+=BL('Оставлено в ране (количество):','тампоны _____, дренажи _____');
+  h+=BL('Осложнения, возникшие в ходе оперативного вмешательства (операции):',esc(c.opComplications||BLANK));
+  h+=BL('Использование медицинских изделий (оборудования):',anyOp(ops,o=>o.piezo)?'Piezotome CUBE':BLANK);
+  h+=BL('Подсчет операционного материала:','инструменты: '+esc(c.instruments||BLANK)+', салфетки: '+esc(c.swabs||BLANK));
+  h+=BL('Кровопотеря во время оперативного вмешательства (операции):',lossInMl(c.bloodLoss));
   h+=BL('Вид анестезиологического пособия:',esc(c.A.type));
   h+=diagBlock(c,'ДИАГНОЗ ПОСЛЕ ОПЕРАТИВНОГО ВМЕШАТЕЛЬСТВА (ОПЕРАЦИИ):');
-  h+=BL('Имплантированные медицинские изделия:',impl?'силиконовые эндопротезы молочных желез '+esc(implText(c)):'нет');
+  h+=BL('Имплантированные медицинские изделия:',impl
+    ?'эндопротезы молочных желез '+esc(implText(c))+', количество: '+esc(c.implCount||BLANK)+
+      ', возможные противопоказания к МРТ: '+esc(c.implMRI||BLANK)
+    :BLANK);
   h+=BL('Назначения:',esc(c.abx||BLANK));
-  h+=BL('Операционный материал, взятый для проведения морфологического исследования:','нет');
-  h+=BL('Операционный материал направлен:','нет');
-  h+=P('<b>ПЕРСОНАЛ, УЧАСТВУЮЩИЙ ПРИ ПРОВЕДЕНИИ ОПЕРАТИВНОГО ВМЕШАТЕЛЬСТВА (ОПЕРАЦИИ) (ФАМИЛИЯ, ИМЯ, ОТЧЕСТВО (ПРИ НАЛИЧИИ), ДОЛЖНОСТЬ, СПЕЦИАЛЬНОСТЬ, ПОДПИСЬ):</b>');
-  h+=P('<b>Состав оперирующей бригады:</b>');
-  h+=P('оперирующий врач: '+esc(c.doctor));
-  h+=P('ассистирующий врач: '+esc(c.assistant));
-  if(c.doc2){
-    h+=P('оперирующий врач: '+esc(c.doc2.name));
-    if(c.doc2.assistant&&c.doc2.assistant!=="------")h+=P('ассистирующий врач: '+esc(c.doc2.assistant));
-  }
-  if(c.ext){
-    h+=P('оперирующий врач: '+esc(c.ext.name)+', '+esc(lcFirst(c.ext.position)));
-    if(c.ext.asst)h+=P('ассистирующий врач: '+esc(c.ext.asst));
-  }
-  h+=P('операционная медицинская сестра: '+esc(c.nurse));
-  if(c.anest!=="local"){
-    h+=P('<b>Состав бригады анестезиологии-реанимации:</b>');
-    h+=P('врач-анестезиолог-реаниматолог: '+esc(c.anesth));
-    h+=P('медицинская сестра-анестезист: '+esc(c.anesNurse));
-  }
+  h+=BL('Операционный материал, взятый для проведения морфологического исследования:',esc(c.specimen||BLANK));
+  h+=BL('Операционный материал направлен:',esc(c.specimenTo||BLANK));
+  h+=P('<b>Персонал, участвующий в операции (ФИО, должность, специальность, подпись):</b>');
+  h+=protocolTeam(c);
   return docShell("Протокол операции",h);
 }
 
@@ -247,7 +289,7 @@ function postopLocal(c,ops,withDressing){
 }
 function examBlock(c,ops,date,time,kind){
   const morning=kind==="mid"||kind==="final";
-  let h=docHeader(c,date);
+  let h=docHeader(c,date,c.doctors[0]);
   h+=PC('<b>ОСМОТР ЛЕЧАЩИМ ВРАЧОМ</b>');
   h+=PC(fmtDate(date)+' время: '+hmToText(time));
   h+=PB();
@@ -265,7 +307,7 @@ function examBlock(c,ops,date,time,kind){
   h+=BL('План лечения (дополнения к плану):',kind==="final"||kind==="day"
       ?'выписать на амбулаторное наблюдение и дальнейшее лечение согласно выписному эпикризу'
       :'динамическое наблюдение в условиях стационара');
-  h+=signBlock(c);
+  h+=signBlock(c,c.doctors[0]);
   return h;
 }
 function buildExams(c,ops){
@@ -278,12 +320,22 @@ function buildExams(c,ops){
   return out;
 }
 
-function stayLines(c,D,Dend,days){
-  let h=BL('Наименование медицинской организации ОГРН:',esc(profile.header.ogrn||BLANK));
-  h+=BL('Наименование отделения (структурного подразделения):',esc(T.dept));
-  h+=P('<b>Поступил:</b> '+(c.overnight?'<u>в стационар - 1</u>, в дневной стационар - 2':'в стационар - 1, <u>в дневной стационар - 2</u>'));
-  h+=P('<b>Период нахождения в стационаре:</b> с '+fmtDate(D)+' время: '+hmToText(c.tPrimary)+' по '+fmtDate(Dend)+' время: '+hmToText(c.tDisch));
-  h+=BL('Количество дней нахождения в медицинской организации:',String(days));
+function stayLines(c,Dend){
+  const org=profile.header;
+  const sex=c.recordedSex==="f"?"женский":c.recordedSex==="m"?"мужской":BLANK;
+  let h=BL('Наименование медицинской организации (ФИО ИП):',esc(org.entity||org.clinic||BLANK));
+  h+=BL('ОГРН (ОГРНИП):',esc(org.ogrn||BLANK));
+  h+=BL('Наименование отделения (структурного подразделения):',esc(org.department||BLANK));
+  h+=BL('Номер медицинской карты:',esc(c.card||BLANK));
+  h+=BL('Фамилия, имя, отчество пациента:',esc(c.fioText));
+  h+=P('<b>Дата рождения:</b> '+(c.dob?fmtDMY(c.dob):"__.__.____")+' <b>Пол:</b> '+sex);
+  h+=BL('Регистрация по месту жительства:',esc(c.residence||BLANK));
+  h+=BL('Регистрация по месту пребывания:',esc(c.stayAddress||BLANK));
+  const option=(key,text)=>c.careSetting===key?'<u>'+text+'</u>':text;
+  h+=P('<b>Поступил:</b> '+option("hospital","в стационар - 1")+', '+option("day","в дневной стационар - 2"));
+  h+=P('<b>Период нахождения в стационаре, дневном стационаре:</b> с '+admissionStamp(c)+' по '+fmtDate(Dend)+' время: '+hmToText(c.tDisch));
+  const days=(Date.parse(localISO(Dend))-Date.parse(c.admissionDate))/86400000+1;
+  h+=BL('Количество дней нахождения в медицинской организации:',days>0?String(days):BLANK);
   h+=P('<b>Исход госпитализации:</b> <u>выписан - 1</u>, в том числе в дневной стационар - 2, в стационар - 3.');
   h+=P('<b>Результат госпитализации:</b> выздоровление - 1, <u>улучшение - 2</u>, без перемен - 3, ухудшение - 4.');
   h+=P('<b>Форма оказания медицинской помощи:</b> <u>плановая - 1</u>, экстренная - 2');
@@ -303,31 +355,46 @@ function dischargeState(c,ops){
        + P(esc(physShort(c,ops,"disch",true)))
        + BL('Локальный статус:',esc(postopLocal(c,ops,c.overnight)));
 }
+function dischargeSignature(role,person){
+  return P('<b>'+role+'</b>')
+    +BL('ФИО:',esc(person?.name||FIO_BLANK))
+    +BL('Должность:',esc(person?.position||BLANK))
+    +BL('Специальность:',esc(person?.specialty||BLANK))
+    +P('<b>подпись________________</b> Дата подписания: __.__.____ Время подписания: __:__');
+}
 function buildDischarges(c,ops){
-  const D=c.dop, Dend=addDays(D,c.nights), days=c.nights+1;
-  const opLine=esc(opNames(ops))+' от '+fmtShort(D)+' г. '+esc(c.A.short);
-  let h=docHeader(c,Dend);
+  const D=c.dop, Dend=addDays(D,c.nights);
+  const opLine=fmtDate(D)+' '+hmToText(c.opStart)+' — '+(c.opEnd?hmToText(c.opEnd):BLANK)
+    +', протокол № '+esc(c.protocolNumber||BLANK)+'. '+esc(opNames(ops))+'. '+esc(c.A.type);
+  let h=clinicHeader()+P('Дата: '+fmtDate(Dend));
   h+=PC('<b>ВЫПИСНОЙ ЭПИКРИЗ</b>');
   h+=PB();
-  h+=stayLines(c,D,Dend,days);
-  h+=BL('Дополнительные сведения о пациенте и госпитализации:','нет');
-  h+=diagBlock(c,'ЗАКЛЮЧИТЕЛЬНЫЙ КЛИНИЧЕСКИЙ ДИАГНОЗ:');
+  h+=stayLines(c,Dend);
+  h+=BL('Дополнительные сведения о пациенте и госпитализации:',BLANK);
+  h+=diagBlock(c,'ЗАКЛЮЧИТЕЛЬНЫЙ КЛИНИЧЕСКИЙ ДИАГНОЗ:',true);
   h+=PB();
   h+=admissionState(c,ops);
   h+=P('<b>ПРОВЕДЕННЫЕ ОБСЛЕДОВАНИЯ, ЛЕЧЕНИЕ, МЕДИЦИНСКАЯ РЕАБИЛИТАЦИЯ:</b>');
+  h+=BL('ОСМОТРЫ ВРАЧЕЙ-СПЕЦИАЛИСТОВ, КОНСИЛИУМЫ ВРАЧЕЙ, ВРАЧЕБНЫЕ КОМИССИИ:',BLANK);
+  h+=P('<b>РЕЗУЛЬТАТЫ МЕДИЦИНСКОГО ОБСЛЕДОВАНИЯ:</b>');
   h+=labsHtml(c);
-  h+=BL('ОСМОТРЫ ВРАЧЕЙ-СПЕЦИАЛИСТОВ, КОНСИЛИУМЫ ВРАЧЕЙ, ВРАЧЕБНЫЕ КОМИССИИ:',T.consults);
-  h+=BL('ПРИМЕНЕНИЕ ЛЕКАРСТВЕННЫХ ПРЕПАРАТОВ (ВКЛЮЧАЯ ХИМИОТЕРАПИЮ, ВАКЦИНАЦИЮ), МЕДИЦИНСКИХ ИЗДЕЛИЙ, ЛЕЧЕБНОГО ПИТАНИЯ:',BLANK);
-  h+=BL('ТРАНСФУЗИИ (ПЕРЕЛИВАНИЯ) ДОНОРСКОЙ КРОВИ И (ИЛИ) ЕЕ КОМПОНЕНТОВ:','не проводились');
+  h+=BLmulti('ПРИМЕНЕНИЕ ЛЕКАРСТВЕННЫХ ПРЕПАРАТОВ (ВКЛЮЧАЯ ХИМИОТЕРАПИЮ, ВАКЦИНАЦИЮ), МЕДИЦИНСКИХ ИЗДЕЛИЙ, ЛЕЧЕБНОГО ПИТАНИЯ:',c.treatment||BLANK);
+  h+=BL('Выявленные реакции, непереносимость (при наличии):',BLANK);
+  h+=BL('ТРАНСФУЗИИ (ПЕРЕЛИВАНИЯ) ДОНОРСКОЙ КРОВИ И (ИЛИ) ЕЕ КОМПОНЕНТОВ:',BLANK);
   h+=BL('ОПЕРАТИВНЫЕ ВМЕШАТЕЛЬСТВА (ОПЕРАЦИИ), ВКЛЮЧАЯ СВЕДЕНИЯ ОБ АНЕСТЕЗИОЛОГИЧЕСКОМ ПОСОБИИ:',opLine);
-  h+=BL('МЕДИЦИНСКИЕ ВМЕШАТЕЛЬСТВА:',c.overnight&&anyDress(ops)?'медицинская перевязка, обработка послеоперационных швов':T.examInterv);
-  h+=BL('ДОПОЛНИТЕЛЬНЫЕ СВЕДЕНИЯ:','нет');
+  h+=BL('Результат операции:',esc(c.opResult||BLANK));
+  h+=BL('Послеоперационные осложнения:',esc(c.postComplications||BLANK));
+  h+=BL('МЕДИЦИНСКИЕ ВМЕШАТЕЛЬСТВА:','дата, время, наименование и результат: ________________. Реакции, непереносимость (при наличии): ________');
+  h+=BL('ДОПОЛНИТЕЛЬНЫЕ СВЕДЕНИЯ:',BLANK);
   h+=PB();
   h+=dischargeState(c,ops);
+  h+=BL('Трудоспособность при выписке:',esc(c.workAbility||BLANK));
+  h+=BL('Листок нетрудоспособности (при наличии):',esc(c.sickLeave||"№ ________, период нетрудоспособности: ________________"));
   h+=PB();
   h+=P('<b>РЕКОМЕНДОВАНО:</b>');
   c.recLines.forEach(t=>h+=P(esc(t)));
-  h+=signBlock(c);
-  h+=PR('<b>'+fmtDate(Dend)+' '+hmToText(c.tDisch)+'</b>');
+  if(!c.recLines.length)h+=P(BLANK);
+  h+=PB()+dischargeSignature("Лечащий врач",{name:c.doctor===BLANK?'':c.doctor,position:c.doctorPosition,specialty:c.specialty});
+  h+=PB()+dischargeSignature("Заведующий отделением",profile.departmentHead);
   return [1,2].map(copy=>docShell("Выписной эпикриз",h,"discharge-"+copy,"discharge"));
 }
