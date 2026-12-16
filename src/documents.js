@@ -274,6 +274,7 @@ function buildProtocol(c,ops){
       ', возможные противопоказания к МРТ: '+esc(c.implMRI||BLANK)
     :BLANK);
   h+=BL('Назначения:',esc(c.abx||BLANK));
+  if(c.protocolTreatment)h+=BLmulti('Фактически применённые препараты и изделия:',c.protocolTreatment);
   h+=BL('Операционный материал, взятый для проведения морфологического исследования:',esc(c.specimen||BLANK));
   h+=BL('Операционный материал направлен:',esc(c.specimenTo||BLANK));
   h+=P('<b>Персонал, участвующий в операции (ФИО, должность, специальность, подпись):</b>');
@@ -355,12 +356,12 @@ function dischargeState(c,ops){
        + P(esc(physShort(c,ops,"disch",true)))
        + BL('Локальный статус:',esc(postopLocal(c,ops,c.overnight)));
 }
-function dischargeSignature(role,person){
+function dischargeSignature(role,person,date,time){
   return P('<b>'+role+'</b>')
     +BL('ФИО:',esc(person?.name||FIO_BLANK))
     +BL('Должность:',esc(person?.position||BLANK))
     +BL('Специальность:',esc(person?.specialty||BLANK))
-    +P('<b>подпись________________</b> Дата подписания: __.__.____ Время подписания: __:__');
+    +P('<b>подпись________________</b> Дата подписания: '+fmtDMY(date)+' Время подписания: '+esc(time||'__:__'));
 }
 function buildDischarges(c,ops){
   const D=c.dop, Dend=addDays(D,c.nights);
@@ -389,12 +390,13 @@ function buildDischarges(c,ops){
   h+=PB();
   h+=dischargeState(c,ops);
   h+=BL('Трудоспособность при выписке:',esc(c.workAbility||BLANK));
-  h+=BL('Листок нетрудоспособности (при наличии):',esc(c.sickLeave||"№ ________, период нетрудоспособности: ________________"));
+  h+=BL('Листок нетрудоспособности (при наличии):',esc(c.sickLeaveStatus==="none"?"не оформлялся":c.sickLeaveStatus==="issued"
+    ?c.sickLeave||"№ ________, период нетрудоспособности: ________________":BLANK));
   h+=PB();
   h+=P('<b>РЕКОМЕНДОВАНО:</b>');
   c.recLines.forEach(t=>h+=P(esc(t)));
   if(!c.recLines.length)h+=P(BLANK);
-  h+=PB()+dischargeSignature("Лечащий врач",{name:c.doctor===BLANK?'':c.doctor,position:c.doctorPosition,specialty:c.specialty});
-  h+=PB()+dischargeSignature("Заведующий отделением",profile.departmentHead);
+  h+=PB()+dischargeSignature("Лечащий врач",{name:c.doctor===BLANK?'':c.doctor,position:c.doctorPosition,specialty:c.specialty},Dend,c.tDisch);
+  h+=PB()+dischargeSignature("Заведующий отделением",profile.departmentHead,Dend,c.tDisch);
   return [1,2].map(copy=>docShell("Выписной эпикриз",h,"discharge-"+copy,"discharge"));
 }

@@ -198,7 +198,7 @@ $("consult").addEventListener("change",updatePanels);
 $("tDisch").addEventListener("input",()=>{$("tDisch").dataset.dirty="1";});
 
 const val=id=>$(id).value.trim();
-const caseFields=["residence","stayAddress","admissionDate","admissionTime","careSetting","workAbility","sickLeave",
+const caseFields=["residence","stayAddress","admissionDate","admissionTime","careSetting","workAbility","sickLeaveStatus","sickLeave","protocolTreatment",
   "externalCause","protocolNumber","opRisk","opComplications","instruments","swabs","specimen","specimenTo",
   "opResult","postComplications","implCount","implMRI","treatment"];
 function collect(){
@@ -378,7 +378,52 @@ function generate(){
   showParts((c.consult?buildConsults(c):[]).concat([buildPrimary(c,ops),buildPreop(c,ops),buildProtocol(c,ops)],
     buildExams(c,ops),buildDischarges(c,ops),caprini.sheets()));
 }
-function schedule(){ generate(); }
+// Ручные заготовки из исходного конструктора; при старте поля пустые.
+const ABX_IN=[["Ceftriaxoni 1000 mg + NaCl 0,9% 20,0 ml в/в","Цефтриаксон 1,0"],["Ceftriaxoni 2000 mg + NaCl 0,9% 20,0 ml в/в","Цефтриаксон 2,0"],["","Без антибиотика"]];
+const ABX_OUT=[["Ципрофлоксацин 500 мг, таблетки, по 1 таб. 2 р/д – 5 дней, после еды;","Ципрофлоксацин"],
+  ["Ципринол 500 мг, таблетки, по 1 таб. 2 р/д – 5 дней, после еды;","Ципринол"],
+  ["Цефиксим 400 мг, таблетки, по 1 таб. 1 р/д – 7 дней, после еды;","Цефиксим"],
+  ["Амоксициллин 500 мг, по 1 таб. 2 р/д – 5 дней, строго после еды;","Амоксициллин"],
+  ["Амоксиклав 625 мг, по 1 таб. 3 р/д – 5 дней, после еды;","Амоксиклав"],["","Без антибиотика"]];
+const ABILITY_OPTIONS=[["Восстановлена","Восстановлена"],["Временно утрачена","Временно утрачена"],[null,"Свой вариант"]];
+const QUICK_FIELDS=[["abilityChoices","workAbility",ABILITY_OPTIONS],["abxInChoices","abx",ABX_IN],["abxOutChoices","abxOut",ABX_OUT]];
+for(const [group,id,items] of QUICK_FIELDS){
+  items.forEach(([value,label])=>{
+    const button=document.createElement("button");
+    button.type="button";button.className="qchip";button.textContent=label;
+    button.addEventListener("click",()=>{
+      if(value===null){$(id).focus();return;}
+      $(id).value=value; schedule();
+    });
+    $(group).append(button);
+  });
+}
+function updateDraftControls(){
+  $("sickLeaveDetails").hidden=$("sickLeaveStatus").value!=="issued";
+  $("treatmentFromProtocol").disabled=!val("protocolTreatment");
+  for(const [group,id,items] of QUICK_FIELDS){
+    const current=val(id);
+    [...$(group).children].forEach((button,i)=>{
+      const value=items[i][0];
+      const active=Boolean(current)&&current===value;
+      button.classList.toggle("on",active);
+      if(value!==null)button.setAttribute("aria-pressed",String(active));
+    });
+  }
+}
+$("treatmentFromProtocol").addEventListener("click",()=>{
+  const existing=val("treatment");
+  const key=s=>s.trim().replace(/\s+/g," ").toLowerCase();
+  const seen=new Set(existing.split(/\r?\n/).map(key));
+  const added=val("protocolTreatment").split(/\r?\n/).map(s=>s.trim()).filter(s=>{
+    const normalized=key(s);
+    if(!normalized||seen.has(normalized))return false;
+    seen.add(normalized);return true;
+  });
+  if(added.length)$("treatment").value=[existing,...added].filter(Boolean).join("\n");
+  schedule();
+});
+function schedule(){ updateDraftControls(); generate(); }
 const INPUT_IDS=[...caseFields,"specialty","fio","card","dob","dop","sex","blood","height","weight","allergy","habits","past","therapy","heredity","implHist","concom","compl","anamnesis","labs",
  "anest","overnight","nights","implBrand","implVol","implRef","implSnR","implSnL","lipoInf","lipoAsp","chronic","hrAdm","bpAdm","tAdm","hrPost","bpPost","tPost","hrDis","bpDis","tDis",
  "tOpStart","tOpEnd","tPrimary","tPreop","tEve","tMor","tDay","tDisch","consult","dConsult",
@@ -429,7 +474,7 @@ $("newPatient").addEventListener("click",()=>{
   onOpsChange();
   $("dop").value=localISO(new Date());
   Object.entries(DEFAULT_TIMES).forEach(([id,value])=>$(id).value=value);
-  generate();
+  schedule();
   $("fio").closest("details").open=true;$("fio").focus();
   toast("Форма очищена - новый пациент");
 });

@@ -14,7 +14,9 @@ from browser import (NS, ROOT, URL, assert_identical_discharge_copies, download,
 
 def check_discharge(page, path, head, condition):
     text = assert_identical_discharge_copies(path)
-    assert text.count('Дата подписания: __.__.____ Время подписания: __:__') == 2
+    rows = [line.split('Дата подписания: ')[1] for line in text.splitlines() if 'Дата подписания: ' in line]
+    assert len(rows) == 2 and rows[0] == rows[1]
+    assert rows[0].endswith('Время подписания: '+page.locator('#tDisch').input_value())
     assert text.count('подпись________________') == 2
     treating, manager = text.split('\nЛечащий врач\n')[1].split('\nЗаведующий отделением\n')
     for part in [treating, manager]:
@@ -96,6 +98,9 @@ def test(browser, out):
     empty = export('local-empty')
     text = check_discharge(page, empty, False, '')
     assert '09 час. 00 мин.' not in text and '17 час. 45 мин.' in text
+    assert text.count('Дата подписания: 11.04.2030 Время подписания: 17:45') == 2
+    assert all(loc('#'+k).get_attribute('placeholder') == 'обл., г., ул., д., кв.' for k in ['residence','stayAddress'])
+    assert 'обл., г., ул., д., кв.' not in text
     protocol = check_team(empty, solo)
     assert '________ мл' in protocol and 'минимальная' not in protocol
     assert '1 степень' not in protocol and 'без осложнений' not in protocol
@@ -149,6 +154,7 @@ def test(browser, out):
                       '10 апреля 2030 г.', '12 апреля 2030 г.', 'Количество дней нахождения в медицинской организации: 3']:
             assert value in discharge, value
         assert 'УЧ-530' not in discharge and 'Примеровна' not in discharge
+        assert discharge.count('Дата подписания: 12.04.2030 Время подписания: 12:00') == 2
         other.close()
     button('Закрыть').click()
     pick(page, 'temporal', 'височный лифтинг')
@@ -160,11 +166,27 @@ def test(browser, out):
     loc('#scen [data-sc="day"]').click()
     loc('#careSetting').select_option('day')
     loc('#protocol-fields').locator('..').locator('summary').click()
+    loc('#abilityChoices').get_by_role('button',name='Временно утрачена').click()
+    assert loc('#workAbility').input_value() == 'Временно утрачена'
+    assert loc('#sickLeave').is_hidden()
+    loc('#sickLeaveStatus').select_option('none')
+    assert 'не оформлялся' in assert_identical_discharge_copies(export('no-sick-leave'))
+    loc('#sickLeaveStatus').select_option('issued')
     fill(protocolNumber='ОП-999',opRisk='Учебный риск',instruments='22',swabs='17',
          bloodLoss='47,5',opComplications='Учебная запись 1',specimen='Материал 123',specimenTo='Лаборатория 55',
          opResult='Учебный результат',postComplications='Учебная запись 2',
          workAbility='Временно утрачена',sickLeave='№ 012345 с 11.04.2030 по 14.04.2030',
          treatment='Тестовая запись о проведённом лечении',labs='Учебное обследование')
+    loc('#secRec > summary').click()
+    assert loc('#abx').input_value() == loc('#abxOut').input_value() == ''
+    loc('#abxInChoices').get_by_role('button',name='Цефтриаксон 1,0',exact=True).click()
+    loc('#abxOutChoices').get_by_role('button',name='Амоксиклав',exact=True).click()
+    assert 'Ceftriaxoni' in loc('#abx').input_value() and 'Амоксиклав' in loc('#abxOut').input_value()
+    assert loc('#treatmentFromProtocol').is_disabled()
+    fill(protocolTreatment='Подтверждённое применение: изделие ТЕСТ\nПодтверждённое применение: изделие ТЕСТ')
+    loc('#treatmentFromProtocol').click()
+    loc('#treatmentFromProtocol').click()
+    assert loc('#treatment').input_value() == 'Тестовая запись о проведённом лечении\nПодтверждённое применение: изделие ТЕСТ'
     combined = export('combined')
     text = check_discharge(page, combined, True, 'в дневной стационар - 2')
     for value in ['ООО Учебная клиника','0000000000530','Отделение учебное','Номер медицинской карты: УЧ-530',
@@ -174,6 +196,13 @@ def test(browser, out):
                   'Тестовая запись о проведённом лечении','Учебное обследование','Z41.1','Лечащий хирург','Пластическая хирургия']:
         assert value in text, value
     assert 'Учебная запись 1' not in text
+    treatment = text.split('ПРИМЕНЕНИЕ ЛЕКАРСТВЕННЫХ ПРЕПАРАТОВ')[1].split('Выявленные реакции')[0]
+    assert 'Подтверждённое применение: изделие ТЕСТ' in treatment
+    assert 'Амоксиклав' not in treatment and 'Ceftriaxoni' not in treatment
+    assert 'Амоксиклав' in text.split('РЕКОМЕНДОВАНО:')[1]
+    assert 'Ceftriaxoni' in word_sheets(combined)[2]
+    loc('#abxInChoices').get_by_role('button',name='Без антибиотика',exact=True).click()
+    assert loc('#abx').input_value() == '' and loc('#abxOut').input_value() != ''
     assert text.count('17 час. 45 мин.') == 1
     protocol = check_team(combined, {**solo,'Хирург Второй':'оперирующий врач','Хирург Внешний':'оперирующий врач',
         'Ассистент Первый':'ассистирующий врач','Ассистент Второй':'ассистирующий врач',
@@ -195,7 +224,7 @@ def test(browser, out):
     row.fill('Выявленные реакции: учебная правка')
     assert 'учебная правка' in assert_identical_discharge_copies(export('edited'))
     loc('#newPatient').click()
-    assert all(loc('#'+key).input_value()=='' for key in ['bloodLoss','admissionTime','specimen','protocolNumber','residence','careSetting','treatment'])
+    assert all(loc('#'+key).input_value()=='' for key in ['bloodLoss','admissionTime','specimen','protocolNumber','residence','careSetting','treatment','protocolTreatment','workAbility','sickLeaveStatus','sickLeave','abxOut'])
     pick(page,'aug','периареолярный доступ')
     fill(implBrand='Изделие Тест',implSnR='RIGHT-7',implSnL='LEFT-8',implCount='2',implMRI='По паспорту ТЕСТ',bloodLoss='5 мл')
     implant = export('implant')
